@@ -1,17 +1,96 @@
 #!/usr/bin/env node
-// PostToolBatch：批量工具调用后验证摘要
-// 汇总一批工具调用的执行结果，输出验证报告
+// PostToolBatch：批量工具调用后汇总验证
+// 合并 tmp/<session_id>/ 下所有分片，更新 state.yml error 字段，清理分片
 
-function readStdin() {
-  return new Promise((resolve) => {
-    let data = '';
-    process.stdin.setEncoding('utf-8');
-    process.stdin.on('data', (chunk) => { data += chunk; });
-    process.stdin.on('end', () => resolve(data));
-  });
-}
+import { readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const readStdin = () => new Promise((r) => {
+  let d = '';
+  process.stdin.setEncoding('utf-8');
+  process.stdin.on('data', (c) => { d += c; });
+  process.stdin.on('end', () => r(d));
+});
 
 (async () => {
   await readStdin();
-  process.exit(0);
+
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const sessionId = process.env.CLAUDE_SESSION_ID || 'default';
+  const tmpDir = join(projectRoot, '.claude', 'hooks', 'dev-workflow', 'tmp', sessionId);
+
+  if (!existsSync(tmpDir)) process.exit(0);
+
+  // 读取所有分片
+  const shards = [];
+  try {
+    const files = readdirSync(tmpDir).filter(f => f.endsWith('.json'));
+    for (const file of files) {
+      try {
+        const shard = JSON.parse(readFileSync(join(tmpDir, file), 'utf-8'));
+        shards.push(shard);
+      } catch {
+        // 损坏的分片跳过
+      }
+    }
+  } catch {
+    process.exit(0);
+  }
+
+  if (!shards.length) process.exit(0);
+
+  // 筛选失败的命令
+  const failures = shards.filter(s => s.error !== null);
+  const errorCount = failures.length;
+  const successCount = shards.length - errorCount;
+
+  // 更新 state.yml（单次写入，避免并发覆盖）
+  const statePath = join(projectRoot, 'docs', 'workflow', 'state.yml');
+  if (existsSync(statePath) && errorCount > 0) {
+    try {
+      const { readState, writeState } = await import(join(__dirname, 'lib', 'state.mjs'));
+      const state = readState(projectRoot);
+      if (state) {
+        const stage = state.current_stage;
+        // 只记录第一个错误到 state.yml
+        const firstError = failures[0];
+        const errorSummary = firstError.command
+          ? `${firstError.command.slice(0, 100)} (exit=${firstError.exitCode})`
+          : `命令失败 exit=${firstError.exitCode}`;
+
+        if (state.stages[stage]) {
+          state.stages[stage].error = errorSummary;
+        }
+        writeState(projectRoot, state);
+      }
+    } catch {
+      // state 更新失败不阻断
+    }
+  }
+
+  // 清理分片
+  try {
+    rmSync(tmpDir, { recursive: true, force: true });
+  } catch {
+    // 清理失败不影响结果
+  }
+
+  // 输出汇总
+  if (errorCount > 0) {
+    const errorDetails = failures
+      .slice(0, 5) // 最多 5 条
+      .map(f => `${f.command?.slice(0, 60) || '?'} → exit=${f.exitCode}`)
+      .join('; ');
+
+    process.stdout.write(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PostToolBatch',
+        additionalContext: `[批量验证] ${successCount} 成功 / ${errorCount} 失败 — ${errorDetails}`,
+      },
+    }));
+  }
 })();

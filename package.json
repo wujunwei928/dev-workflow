@@ -7,7 +7,11 @@
     "dev-workflow": "./scripts/init.mjs"
   },
   "scripts": {
-    "test": "node hooks/lib/__tests__/test-state.mjs"
+    "test": "node hooks/lib/__tests__/test-state.mjs && node hooks/lib/__tests__/test-phase2.mjs && node hooks/lib/__tests__/test-phase3.mjs && node hooks/lib/__tests__/test-phase5.mjs",
+    "test:phase1": "node hooks/lib/__tests__/test-state.mjs",
+    "test:phase2": "node hooks/lib/__tests__/test-phase2.mjs",
+    "test:phase3": "node hooks/lib/__tests__/test-phase3.mjs",
+    "test:phase5": "node hooks/lib/__tests__/test-phase5.mjs"
   },
   "files": [
     "scripts/",

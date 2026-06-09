@@ -35,6 +35,29 @@ description: 规划阶段 — PRD、验收标准、优先级排序、用户故�
 - 用户故事覆盖率
 - 优先级标注完整
 
+## 状态更新
+
+阶段开始时执行：
+1. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `in_progress`
+   ```
+   // 使用 hooks/lib/state.mjs
+   updateStage(projectRoot, 'plan', 'in_progress')
+   ```
+
+阶段完成时执行：
+1. 将所有产出写入对应文件
+2. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `completed`
+   ```
+   updateStage(projectRoot, 'plan', 'completed')
+   ```
+3. 写入 `docs/workflow/learnings/plan.md`：自然语言摘要（决策、踩坑、模式偏好）
+
+阶段失败时：
+1. 更新 state.yml：status 设为 `failed`，error 记录失败原因
+   ```
+   updateStage(projectRoot, 'plan', 'failed', '失败原因')
+   ```
+
 ## 输入依赖
 
 - `docs/workflow/01-think.md`（think 阶段产出）

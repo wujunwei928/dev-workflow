@@ -3,7 +3,10 @@
 // 检测 console.log、debugger、TODO、硬编码密钥等
 
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, extname, relative } from 'node:path';
+import { join, extname, relative, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const readStdin = () => new Promise((r) => {
   let d = '';
@@ -75,8 +78,8 @@ const RESIDUAL_RULES = [
   const statePath = join(projectRoot, 'docs', 'workflow', 'state.yml');
   if (existsSync(statePath)) {
     try {
-      const yaml = (await import('js-yaml')).default;
-      const state = yaml.load(readFileSync(statePath, 'utf-8'));
+      const { load: yamlLoad } = await import(join(__dirname, 'lib', 'yaml.mjs'));
+      const state = yamlLoad(readFileSync(statePath, 'utf-8'));
       const stage = state?.current_stage;
       if (stage) {
         const warningsDir = join(projectRoot, 'docs', 'workflow', 'warnings');

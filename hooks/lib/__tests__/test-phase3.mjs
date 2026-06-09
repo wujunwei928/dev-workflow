@@ -233,9 +233,44 @@ async function testPostBatchVerify() {
     assert(parsed.hookSpecificOutput?.additionalContext?.includes('1 失败'), '汇总包含失败数');
   }
 
-  // state.yml 应被更新 error
+  // state.yml 应被更新 error（npm run build 是构建命令）
   const state = yaml.load(readFileSync(join(TEST_DIR, 'docs', 'workflow', 'state.yml'), 'utf-8'));
   assert(state.stages.build.error !== null, 'state.yml build.error 被更新');
+
+  // --- 非构建命令不应写入 error ---
+  createTestState('build');
+  const tmpDir2 = join(TEST_DIR, '.claude', 'hooks', 'dev-workflow', 'tmp', 'test-batch2');
+  mkdirSync(tmpDir2, { recursive: true });
+  writeFileSync(join(tmpDir2, 's1.json'), JSON.stringify({
+    tool: 'Bash', command: 'ls -la', exitCode: 1, error: 'permission denied',
+  }), 'utf-8');
+
+  execSync(
+    `echo '{}' | CLAUDE_PROJECT_DIR="${TEST_DIR}" CLAUDE_SESSION_ID="test-batch2" node ${join(HOOKS_DIR, 'post-batch-verify.mjs')}`,
+    { encoding: 'utf-8', timeout: 5000 },
+  );
+  const state2 = yaml.load(readFileSync(join(TEST_DIR, 'docs', 'workflow', 'state.yml'), 'utf-8'));
+  assert(state2.stages.build.error === null, '非构建命令不写入 state error');
+
+  // --- 成功构建命令应清除之前的 error ---
+  createTestState('build');
+  // 先设置一个 error
+  const stateWithErr = yaml.load(readFileSync(join(TEST_DIR, 'docs', 'workflow', 'state.yml'), 'utf-8'));
+  stateWithErr.stages.build.error = 'old build error';
+  writeFileSync(join(TEST_DIR, 'docs', 'workflow', 'state.yml'), yaml.dump(stateWithErr), 'utf-8');
+
+  const tmpDir3 = join(TEST_DIR, '.claude', 'hooks', 'dev-workflow', 'tmp', 'test-batch3');
+  mkdirSync(tmpDir3, { recursive: true });
+  writeFileSync(join(tmpDir3, 's1.json'), JSON.stringify({
+    tool: 'Bash', command: 'npm run build', exitCode: 0, error: null,
+  }), 'utf-8');
+
+  execSync(
+    `echo '{}' | CLAUDE_PROJECT_DIR="${TEST_DIR}" CLAUDE_SESSION_ID="test-batch3" node ${join(HOOKS_DIR, 'post-batch-verify.mjs')}`,
+    { encoding: 'utf-8', timeout: 5000 },
+  );
+  const state3 = yaml.load(readFileSync(join(TEST_DIR, 'docs', 'workflow', 'state.yml'), 'utf-8'));
+  assert(state3.stages.build.error === null, '成功构建命令清除 state error');
 }
 
 // ─── 运行 ───

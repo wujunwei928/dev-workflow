@@ -7,7 +7,7 @@
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import yaml from 'js-yaml';
+import { load as yamlLoad, dump as yamlDump } from './yaml.mjs';
 
 const STAGES = ['think', 'plan', 'design', 'build', 'review', 'ship', 'reflect'];
 
@@ -47,7 +47,7 @@ export function readState(projectRoot) {
   if (!existsSync(filePath)) return null;
 
   const content = readFileSync(filePath, 'utf-8');
-  return yaml.load(content);
+  return yamlLoad(content);
 }
 
 /**
@@ -57,7 +57,7 @@ export function writeState(projectRoot, state) {
   state.updated = new Date().toISOString();
   const filePath = getStatePath(projectRoot);
   ensureDir(filePath);
-  writeFileSync(filePath, yaml.dump(state, { lineWidth: -1, quotingType: '"' }) + '\n', 'utf-8');
+  writeFileSync(filePath, yamlDump(state) + '\n', 'utf-8');
 }
 
 /**

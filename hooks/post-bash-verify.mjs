@@ -55,7 +55,7 @@ const readStdin = () => new Promise((r) => {
     const errorSummary = stderr.split('\n').slice(0, 3).join('\n').trim();
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: {
-        hookEventName: 'PostToolBatch',
+        hookEventName: 'PostToolUse',
         additionalContext: `[命令失败] exit=${exitCode}: ${errorSummary.slice(0, 200)}`,
       },
     }));

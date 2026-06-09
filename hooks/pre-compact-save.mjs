@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import yaml from 'js-yaml';
+import { load as yamlLoad, dump as yamlDump } from './lib/yaml.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -28,7 +28,7 @@ const readStdin = () => new Promise((r) => {
 
   try {
     // 读取当前 state
-    const state = yaml.load(readFileSync(statePath, 'utf-8'));
+    const state = yamlLoad(readFileSync(statePath, 'utf-8'));
     if (!state) process.exit(0);
 
     const stage = state.current_stage;
@@ -77,7 +77,7 @@ const readStdin = () => new Promise((r) => {
 
     // 写入快照（纯结构化数据，无自然语言生成）
     const snapshotPath = join(learningsDir, `${stage}-${timestamp}.md`);
-    const content = `# ${stage} 状态快照\n\n> 自动生成于 ${new Date().toISOString()}\n\n\`\`\`yaml\n${yaml.dump(snapshot, { lineWidth: -1 })}\`\`\`\n`;
+    const content = `# ${stage} 状态快照\n\n> 自动生成于 ${new Date().toISOString()}\n\n\`\`\`yaml\n${yamlDump(snapshot)}\`\`\`\n`;
     writeFileSync(snapshotPath, content, 'utf-8');
   } catch {
     // 快照失败不影响压缩

@@ -45,26 +45,41 @@ const readStdin = () => new Promise((r) => {
 
   // 筛选失败的命令
   const failures = shards.filter(s => s.error !== null);
+  const successes = shards.filter(s => s.error === null);
   const errorCount = failures.length;
-  const successCount = shards.length - errorCount;
+  const successCount = successes.length;
+
+  // 构建/编译命令关键词（只有这些失败才写入 state error）
+  const BUILD_KEYWORDS = /\b(build|compile|tsc|typecheck|type-check|make|cargo|go build|go test|npm run build|npm test|pytest|ruff)\b/i;
 
   // 更新 state.yml（单次写入，避免并发覆盖）
   const statePath = join(projectRoot, 'docs', 'workflow', 'state.yml');
-  if (existsSync(statePath) && errorCount > 0) {
+  if (existsSync(statePath)) {
     try {
       const { readState, writeState } = await import(join(__dirname, 'lib', 'state.mjs'));
       const state = readState(projectRoot);
       if (state) {
         const stage = state.current_stage;
-        // 只记录第一个错误到 state.yml
-        const firstError = failures[0];
-        const errorSummary = firstError.command
-          ? `${firstError.command.slice(0, 100)} (exit=${firstError.exitCode})`
-          : `命令失败 exit=${firstError.exitCode}`;
 
-        if (state.stages[stage]) {
-          state.stages[stage].error = errorSummary;
+        // 成功的构建命令清除之前的 error
+        const buildSuccess = successes.find(s => BUILD_KEYWORDS.test(s.command || ''));
+        if (buildSuccess && state.stages[stage]?.error) {
+          state.stages[stage].error = null;
         }
+
+        // 只有构建相关的失败才写入 error
+        if (errorCount > 0) {
+          const buildFailure = failures.find(f => BUILD_KEYWORDS.test(f.command || ''));
+          if (buildFailure) {
+            const errorSummary = buildFailure.command
+              ? `${buildFailure.command.slice(0, 100)} (exit=${buildFailure.exitCode})`
+              : `构建失败 exit=${buildFailure.exitCode}`;
+            if (state.stages[stage]) {
+              state.stages[stage].error = errorSummary;
+            }
+          }
+        }
+
         writeState(projectRoot, state);
       }
     } catch {

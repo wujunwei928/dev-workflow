@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import yaml from 'js-yaml';
+import { load as yamlLoad, dump as yamlDump } from './lib/yaml.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -27,7 +27,7 @@ const readStdin = () => new Promise((r) => {
   if (!existsSync(statePath)) process.exit(0);
 
   try {
-    const state = yaml.load(readFileSync(statePath, 'utf-8'));
+    const state = yamlLoad(readFileSync(statePath, 'utf-8'));
     if (!state) process.exit(0);
 
     const stage = state.current_stage;
@@ -65,7 +65,7 @@ const readStdin = () => new Promise((r) => {
 
     // 写入元数据（覆盖模式，每次会话结束时刷新）
     const metaPath = join(learningsDir, `${stage}.meta.yml`);
-    writeFileSync(metaPath, yaml.dump(meta, { lineWidth: -1 }), 'utf-8');
+    writeFileSync(metaPath, yamlDump(meta), 'utf-8');
   } catch {
     // 元数据记录失败不影响会话结束
   }

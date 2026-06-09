@@ -101,11 +101,11 @@ async function testQualityGate() {
   createTestState('build');
   writeFileSync(join(TEST_DIR, 'docs', 'workflow', '04-build.md'), 'build notes', 'utf-8');
 
-  // 无报告时 P1 应通过
+  // 缺少机器报告时 P1 应产生警告，不能默认通过
   r = checkP0(TEST_DIR, 'build');
   assert(r.passed, 'build P0: 产出存在');
   r = checkP1(TEST_DIR, 'build');
-  assert(r.warnings.length === 0, 'build P1: 无报告默认通过');
+  assert(r.warnings.length === 2, 'build P1: 缺少覆盖率/测试报告时警告');
 
   // 添加通过的机器产物
   writeFileSync(join(TEST_DIR, 'docs', 'workflow', 'reports', 'build', 'coverage.json'), JSON.stringify({
@@ -123,6 +123,17 @@ async function testQualityGate() {
   }), 'utf-8');
   r = checkP1(TEST_DIR, 'build');
   assert(r.warnings.length === 1, 'build P1: 覆盖率 60% 警告');
+
+  // === review 阶段（P0 安全报告）===
+  createTestState('review');
+  writeFileSync(join(TEST_DIR, 'docs', 'workflow', '05-review.md'), 'review notes', 'utf-8');
+  r = checkP0(TEST_DIR, 'review');
+  assert(!r.passed, 'review P0: 缺少 security.json 时失败');
+  writeFileSync(join(TEST_DIR, 'docs', 'workflow', 'reports', 'review', 'security.json'), JSON.stringify({
+    metric: 'critical_high_vulnerabilities', value: 0, threshold: 0, direction: 'lower_is_better', unit: 'count', passed: true,
+  }), 'utf-8');
+  r = checkP0(TEST_DIR, 'review');
+  assert(r.passed, 'review P0: security.json 通过时通过');
 
   // === reflect 阶段 ===
   createTestState('reflect');

@@ -31,6 +31,26 @@ const RESIDUAL_RULES = [
   { pattern: /<<<<<<</g, label: '合并冲突标记', severity: 'warn' },
 ];
 
+function recordEditedFile(projectRoot, filePath) {
+  const sessionId = process.env.CLAUDE_SESSION_ID || 'default';
+  const tmpDir = join(projectRoot, '.claude', 'hooks', 'dev-workflow', 'tmp', sessionId);
+  if (!existsSync(tmpDir)) mkdirSync(tmpDir, { recursive: true });
+
+  const indexPath = join(tmpDir, 'edited-files.json');
+  let files = [];
+  try {
+    files = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, 'utf-8')) : [];
+    if (!Array.isArray(files)) files = [];
+  } catch {
+    files = [];
+  }
+
+  if (!files.includes(filePath)) {
+    files.push(filePath);
+    writeFileSync(indexPath, JSON.stringify(files, null, 2), 'utf-8');
+  }
+}
+
 (async () => {
   const input = await readStdin();
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
@@ -49,6 +69,8 @@ const RESIDUAL_RULES = [
   }
 
   if (!filePath || !fileContent) process.exit(0);
+  // Track every edited file here; Stop decides which extensions it can format or lint.
+  recordEditedFile(projectRoot, filePath);
 
   const ext = extname(filePath);
   if (!CODE_EXTS.has(ext)) process.exit(0);

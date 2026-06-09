@@ -40,9 +40,12 @@ think → plan → design → build → review → ship → reflect
    a. 执行 P0 质量门禁：
       `node .claude/hooks/dev-workflow/bin/gate.mjs checkP0 <projectRoot> <stage>`
    b. P0 失败 → 输出错误报告，暂停等人工
-3. P0 通过后，执行阶段转换：
+3. P0 通过后，执行完整门禁报告：
+   `node .claude/hooks/dev-workflow/bin/gate.mjs report <projectRoot> <stage>`
+   - 报告 P1 阶段警告和 Hook P1 警告
+   - P1 不阻断，但必须向用户说明风险
+4. 执行阶段转换：
    `node .claude/hooks/dev-workflow/bin/state-cli.mjs transition <projectRoot> <当前阶段> <下一阶段>`
-4. 读取阶段 P1 + Hook P1 → 报告
 5. 调用 /dev-{next_stage} 执行下一阶段
 ```
 
@@ -51,7 +54,7 @@ think → plan → design → build → review → ship → reflect
 ### 特殊流程
 
 - **redo 某阶段**：用户说"重做 X"→ 备份当前产出到 archive/ → 重置该阶段及后续 → 重新执行
-- **跳过阶段**：用户说"跳过 X"→ 标记 skipped → 直接进入下一阶段
+- **跳过阶段**：用户明确要求跳过时，说明该阶段 P0/P1 不会被验证，再用 `transition` 进入下一阶段
 - **独立运行某阶段**：用户直接调用 `/dev-think` 等 → 执行该阶段但更新 state.yml
 
 ### reflect 阶段特殊处理
@@ -71,8 +74,8 @@ reflect 完成后提供三个选项：
 | plan | 02-plan.md 包含验收标准 |
 | design | 03-design.md 包含 API + 数据模型 |
 | build | 编译通过、无类型错误 |
-| review | 安全漏洞扫描通过 |
-| ship | 部署成功 |
+| review | `reports/review/security.json` 存在且通过 |
+| ship | `reports/ship/deploy.json` 和 `reports/ship/health.json` 存在且通过 |
 | reflect | learnings/reflect.md 存在 |
 
 ### P1（软警告，不阻断）

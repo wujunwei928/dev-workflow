@@ -9,13 +9,14 @@ description: 构建阶段 — 前端/后端/全栈编码实现。触发词：编
 
 ## 核心任务
 
-1. **技术栈检测**：自动检测项目语言/框架/包管理器
-2. **项目类型分支**：
+1. **读取设计**：先读取 `docs/workflow/03-design.md` 和 `docs/workflow/state.yml`
+2. **技术栈检测**：用 state.yml 的 `tech_stack`，缺失时检查项目文件（package.json、go.mod、pyproject.toml 等）
+3. **项目类型分支**：
    - 纯前端 → 只执行前端构建
    - 纯后端 → 只执行后端构建
    - 全栈 → Agent 并行派发前端 + 后端子代理
-3. **编码实现**：按实施计划逐步实现
-4. **机器产物**：生成 coverage.json 和 test-results.json
+4. **编码实现**：按 03-design.md 的实施计划逐步实现；每次只推进一个可验证切片
+5. **验证与报告**：运行项目已有的 build/typecheck/test 命令，生成机器产物
 
 ## 产出要求
 
@@ -38,10 +39,24 @@ description: 构建阶段 — 前端/后端/全栈编码实现。触发词：编
 }
 ```
 
+若项目没有覆盖率工具或测试命令，仍写入对应 JSON，`passed: false`，`summary` 说明缺失原因。不要省略报告文件；缺失报告会变成 P1 警告。
+
+## 执行协议
+
+1. 更新状态为 `in_progress`。
+2. 读取设计和现有代码，列出本阶段要完成的最小功能切片。
+3. 识别验证命令：
+   - Node：优先使用 package.json 中的 `build`、`typecheck`、`test`
+   - Go：使用 `go test ./...`，需要二进制检查时再跑 `go build ./...`
+   - Python：优先使用 `pytest`，有 ruff/pyright 时运行对应检查
+4. 实现一个切片后立即运行相关验证命令。
+5. 生成 `04-build.md` 和 reports/build 下的 JSON 报告。
+6. 仅在编译/类型/关键测试没有失败时将状态设为 `completed`；否则设为 `failed` 并记录失败命令。
+
 ## P0 门禁
 
 - 04-build.md 存在且非空
-- 编译通过、无类型错误
+- 编译通过、无类型错误（由 build/typecheck/test 命令结果支撑）
 
 ## P1 门禁
 

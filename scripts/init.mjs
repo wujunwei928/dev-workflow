@@ -261,6 +261,7 @@ function initWorkflowDir(projectRoot) {
     join(workflowDir, 'warnings'),
     join(workflowDir, 'reports', 'build'),
     join(workflowDir, 'reports', 'review'),
+    join(workflowDir, 'reports', 'ship'),
     join(workflowDir, 'learnings'),
     join(workflowDir, 'archive'),
   ];

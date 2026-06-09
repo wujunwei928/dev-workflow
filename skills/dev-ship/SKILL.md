@@ -9,10 +9,11 @@ description: 发布阶段 — 部署、监控、告警配置。触发词：部�
 
 ## 核心任务
 
-1. **部署准备**：环境配置、环境变量检查、数据库迁移
-2. **部署执行**：构建产物、部署到目标环境
-3. **健康检查**：验证服务可用性、关键端点测试
-4. **监控配置**：设置告警规则、性能指标
+1. **读取审查结果**：确认 `docs/workflow/05-review.md` 没有未处理 P0 blocker
+2. **部署准备**：环境配置、环境变量检查、数据库迁移和回滚点
+3. **部署执行**：构建产物并部署到目标环境；需要外部权限时先向用户确认
+4. **健康检查**：验证服务可用性、关键端点和数据库连接
+5. **监控配置**：设置告警规则、性能指标和回滚方案
 
 ## 产出要求
 
@@ -24,11 +25,42 @@ description: 发布阶段 — 部署、监控、告警配置。触发词：部�
 - **监控配置**：告警规则、仪表盘
 - **回滚方案**：出问题时的回滚步骤
 
+同时生成：
+
+- `docs/workflow/reports/ship/deploy.json`：部署命令是否成功
+- `docs/workflow/reports/ship/health.json`：健康检查是否成功
+
+机器报告格式：
+
+```json
+{
+  "metric": "deployment_success",
+  "value": 1,
+  "threshold": 1,
+  "direction": "higher_is_better",
+  "unit": "boolean",
+  "passed": true,
+  "summary": "部署命令成功"
+}
+```
+
+若没有实际部署权限，写入 `passed: false` 并在 summary 说明阻塞原因，不要伪造成功。
+
+## 执行协议
+
+1. 更新状态为 `in_progress`。
+2. 读取 review 报告和部署相关配置。
+3. 明确目标环境、风险、回滚点和需要用户确认的外部操作。
+4. 执行部署或记录权限阻塞。
+5. 执行健康检查或记录无法检查的原因。
+6. 写入 `06-ship.md`、`deploy.json`、`health.json`。
+7. 仅当部署和健康检查报告都通过时设为 `completed`，否则设为 `failed`。
+
 ## P0 门禁
 
 - 06-ship.md 存在且非空
-- 部署成功
-- 健康检查端点返回 200
+- `reports/ship/deploy.json` 存在且通过
+- `reports/ship/health.json` 存在且通过
 
 ## P1 门禁
 

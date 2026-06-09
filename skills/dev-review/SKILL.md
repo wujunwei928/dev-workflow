@@ -9,17 +9,44 @@ description: 审查阶段 — 代码审查、测试、安全扫描。触发词�
 
 ## 核心任务
 
-1. **代码审查**：检查代码质量、命名规范、设计模式
-2. **测试验证**：运行测试套件、检查覆盖率
-3. **安全扫描**：检查常见安全漏洞（OWASP Top 10）
-4. **机器产物**：生成 review 报告
+1. **读取构建产物**：读取 `docs/workflow/04-build.md`、源码变更和 build 阶段报告
+2. **代码审查**：优先找真实缺陷、回归风险、安全问题和缺失测试
+3. **测试验证**：重新运行项目测试，确认关键路径
+4. **安全扫描**：检查依赖漏洞、硬编码密钥、输入验证、认证授权
+5. **机器产物**：生成 review 报告和门禁 JSON
 
 ## 产出要求
 
 - `docs/workflow/05-review.md`：审查报告
+- `docs/workflow/reports/review/security.json`：critical/high 漏洞数量（P0）
 - `docs/workflow/reports/review/test-results.json`：测试通过率
 - `docs/workflow/reports/review/duplication.json`：重复代码率
 - `docs/workflow/reports/review/lint-summary.json`：代码风格合规率
+
+机器报告统一使用：
+
+```json
+{
+  "metric": "critical_high_vulnerabilities",
+  "value": 0,
+  "threshold": 0,
+  "direction": "lower_is_better",
+  "unit": "count",
+  "passed": true,
+  "summary": "未发现 critical/high 漏洞"
+}
+```
+
+如果项目没有对应工具，仍写入报告，`passed: false`，`summary` 说明未验证。不要把未运行的检查写成通过。
+
+## 执行协议
+
+1. 更新状态为 `in_progress`。
+2. 读取 build 产物和 git diff，明确审查范围。
+3. 运行可用验证命令：测试、lint、依赖审计、安全扫描。
+4. 以发现优先级写 `05-review.md`：P0 blocker、P1 risk、P2 cleanup。
+5. 生成 reports/review 下所有 JSON。
+6. `security.json` 未通过或存在 critical/high 漏洞时，将状态设为 `failed`；否则设为 `completed`。
 
 ## 审查检查清单
 
@@ -44,7 +71,7 @@ description: 审查阶段 — 代码审查、测试、安全扫描。触发词�
 ## P0 门禁
 
 - 05-review.md 存在且非空
-- 安全漏洞扫描通过（无 critical/high 漏洞）
+- `reports/review/security.json` 存在且通过（无 critical/high 漏洞）
 
 ## P1 门禁
 

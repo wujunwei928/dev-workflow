@@ -2,7 +2,7 @@
 // Stop：AI 响应结束后批量执行格式化 + lint + P1 警告收集
 // 不执行 P0 门禁（P0 只在阶段转换时跑）
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -272,25 +272,41 @@ function saveWarnings(projectRoot, stage, warnings) {
   writeFileSync(filePath, content, 'utf-8');
 }
 
+function readEditedFiles(projectRoot, input) {
+  const sessionId = process.env.CLAUDE_SESSION_ID || 'default';
+  const indexPath = join(projectRoot, '.claude', 'hooks', 'dev-workflow', 'tmp', sessionId, 'edited-files.json');
+
+  let files = [];
+  try {
+    const parsed = JSON.parse(input || '{}');
+    if (Array.isArray(parsed.edited_files)) files = parsed.edited_files;
+  } catch {
+    // Ignore malformed hook payloads; fall back to the structured index.
+  }
+
+  if (!files.length && existsSync(indexPath)) {
+    try {
+      const indexed = JSON.parse(readFileSync(indexPath, 'utf-8'));
+      if (Array.isArray(indexed)) files = indexed;
+    } catch {
+      files = [];
+    }
+  }
+
+  try {
+    if (existsSync(indexPath)) rmSync(indexPath, { force: true });
+  } catch {
+    // Stale indexes are harmless; leave cleanup to later runs.
+  }
+
+  return [...new Set(files)].filter((file) => typeof file === 'string' && existsSync(file));
+}
+
 (async () => {
   const input = await readStdin();
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 
-  // 从 stdin 解析编辑过的文件列表
-  let editedFiles = [];
-  try {
-    const parsed = JSON.parse(input);
-    // Stop hook 的 input 可能包含 transcript 信息
-    // 尝试从 transcript 中提取 Edit/Write 工具调用涉及的文件
-    if (parsed.transcript) {
-      const fileMatches = parsed.transcript.matchAll(/(?:file_path|filePath|path):\s*["']([^"']+)["']/g);
-      for (const m of fileMatches) {
-        if (existsSync(m[1])) editedFiles.push(m[1]);
-      }
-    }
-  } catch {
-    // 无法解析，无文件可处理
-  }
+  let editedFiles = readEditedFiles(projectRoot, input);
 
   if (!editedFiles.length) process.exit(0);
 
@@ -306,9 +322,6 @@ function saveWarnings(projectRoot, stage, warnings) {
       // state 读取失败不影响格式化
     }
   }
-
-  // 去重
-  editedFiles = [...new Set(editedFiles)];
 
   const allWarnings = [];
   const formatErrors = [];

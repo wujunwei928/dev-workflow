@@ -6,7 +6,7 @@
  * Hook P1 由 Stop/PostToolUse hook 持续收集。
  */
 
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 // ─── 阶段产出文件映射 ───
@@ -43,11 +43,12 @@ const P0_CHECKS = {
   ],
   review: [
     { name: '05-review.md 存在且非空', check: (ctx) => fileNotEmpty(ctx, '05-review.md') },
-    { name: '安全漏洞扫描通过', check: (ctx) => noReportFailures(ctx, 'review') },
+    { name: '安全漏洞扫描通过', check: (ctx) => requiredReportPassed(ctx, 'review', 'security.json') },
   ],
   ship: [
     { name: '06-ship.md 存在且非空', check: (ctx) => fileNotEmpty(ctx, '06-ship.md') },
-    { name: '部署成功', check: (ctx) => noReportFailures(ctx, 'ship') },
+    { name: '部署成功', check: (ctx) => requiredReportPassed(ctx, 'ship', 'deploy.json') },
+    { name: '健康检查通过', check: (ctx) => requiredReportPassed(ctx, 'ship', 'health.json') },
   ],
   reflect: [
     { name: 'learnings/reflect.md 存在且非空', check: (ctx) => fileNotEmpty(ctx, join('learnings', 'reflect.md')) },
@@ -142,34 +143,36 @@ function noStateBuildError(ctx) {
   }
 }
 
-function noReportFailures(ctx, stage) {
-  // 检查 reports/<stage>/ 下是否有任何 failed 报告
-  const reportsDir = join(ctx.workflowDir, 'reports', stage);
-  if (!existsSync(reportsDir)) return true;
-
-  try {
-    const files = readdirSync(reportsDir).filter(f => f.endsWith('.json'));
-    for (const file of files) {
-      const report = JSON.parse(readFileSync(join(reportsDir, file), 'utf-8'));
-      if (report.passed === false) return false;
-    }
-    return true;
-  } catch {
-    return true;
-  }
+function machineReportPassed(ctx, stage, filename) {
+  return reportPassed(ctx, stage, filename, { trustExplicitPass: false });
 }
 
-function machineReportPassed(ctx, stage, filename) {
+function requiredReportPassed(ctx, stage, filename) {
+  return reportPassed(ctx, stage, filename, { trustExplicitPass: true });
+}
+
+function reportPassed(ctx, stage, filename, { trustExplicitPass }) {
+  const report = readMachineReport(ctx, stage, filename);
+  if (!report) return false;
+  if (report.passed === false) return false;
+  if (report.passed === true) {
+    if (trustExplicitPass) return true;
+    if (report.value === undefined || report.threshold === undefined) return true;
+  }
+
+  const { value, threshold, direction } = report;
+  if (typeof value !== 'number' || typeof threshold !== 'number') return false;
+  return direction === 'lower_is_better' ? value <= threshold : value >= threshold;
+}
+
+function readMachineReport(ctx, stage, filename) {
   const filePath = join(ctx.workflowDir, 'reports', stage, filename);
-  if (!existsSync(filePath)) return true; // 无报告默认通过
+  if (!existsSync(filePath)) return null;
 
   try {
-    const report = JSON.parse(readFileSync(filePath, 'utf-8'));
-    const { value, threshold, direction } = report;
-    if (typeof value !== 'number' || typeof threshold !== 'number') return true;
-    return direction === 'lower_is_better' ? value <= threshold : value >= threshold;
+    return JSON.parse(readFileSync(filePath, 'utf-8'));
   } catch {
-    return true;
+    return null;
   }
 }
 

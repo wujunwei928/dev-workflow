@@ -18,6 +18,7 @@ function setup() {
   mkdirSync(TEST_DIR, { recursive: true });
   mkdirSync(join(TEST_DIR, 'docs', 'workflow', 'learnings'), { recursive: true });
   mkdirSync(join(TEST_DIR, 'docs', 'workflow', 'warnings'), { recursive: true });
+  mkdirSync(join(TEST_DIR, '.claude', 'hooks', 'dev-workflow', 'tmp', 'default'), { recursive: true });
   mkdirSync(join(TEST_DIR, '.git'), { recursive: true });
 }
 
@@ -170,13 +171,15 @@ async function testStopFormatLint() {
     '}',
   ].join('\n'), 'utf-8');
 
-  // 模拟 Stop hook 输入（带文件路径）
-  const input = JSON.stringify({
-    transcript: `User asked to write code. Used Write with file_path: "${testFile}"`,
-  });
+  // Stop hook 不读取 transcript；PostToolUse 会维护本会话编辑索引。
+  writeFileSync(
+    join(TEST_DIR, '.claude', 'hooks', 'dev-workflow', 'tmp', 'default', 'edited-files.json'),
+    JSON.stringify([testFile]),
+    'utf-8',
+  );
 
   const r = execSync(
-    `echo '${input.replace(/'/g, "'\\''")}' | CLAUDE_PROJECT_DIR="${TEST_DIR}" node ${join(HOOKS_DIR, 'stop-format-lint.mjs')}`,
+    `echo '{}' | CLAUDE_PROJECT_DIR="${TEST_DIR}" node ${join(HOOKS_DIR, 'stop-format-lint.mjs')}`,
     { encoding: 'utf-8', timeout: 10000 },
   );
 
@@ -187,7 +190,7 @@ async function testStopFormatLint() {
     assert(ctx.includes('残留') || ctx.includes('警告'), '检测到残留警告');
   } else {
     // 如果没有输出，可能文件未被解析到
-    console.log('  ⓘ Stop hook 未输出（可能 transcript 解析未匹配到文件）');
+    console.log('  ⓘ Stop hook 未输出（可能编辑索引未匹配到文件）');
   }
 }
 

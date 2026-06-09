@@ -56,23 +56,22 @@ description: 审查阶段 — 代码审查、测试、安全扫描。触发词�
 
 阶段开始时执行：
 1. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `in_progress`
-   ```
-   // 使用 hooks/lib/state.mjs
-   updateStage(projectRoot, 'review', 'in_progress')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> review in_progress
    ```
 
 阶段完成时执行：
 1. 将所有产出写入对应文件
 2. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `completed`
-   ```
-   updateStage(projectRoot, 'review', 'completed')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> review completed
    ```
 3. 写入 `docs/workflow/learnings/review.md`：自然语言摘要（决策、踩坑、模式偏好）
 
 阶段失败时：
 1. 更新 state.yml：status 设为 `failed`，error 记录失败原因
-   ```
-   updateStage(projectRoot, 'review', 'failed', '失败原因')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> review failed "失败原因"
    ```
 
 ## 输入依赖

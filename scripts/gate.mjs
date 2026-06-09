@@ -5,12 +5,21 @@
 //   node gate.mjs checkP0 <projectRoot> <stage>
 //   node gate.mjs checkP1 <projectRoot> <stage>
 //   node gate.mjs report <projectRoot> <stage>
+//
+// 运行环境检测：
+//   - 源码包（scripts/）：从 ../hooks/lib/ 加载
+//   - 安装目录（.claude/hooks/dev-workflow/bin/）：从 ../lib/ 加载
 
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
+import { existsSync } from 'node:fs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PKG_DIR = resolve(__dirname, '..');
+
+// 自动检测 lib 路径
+const INSTALLED_LIB = join(__dirname, '..', 'lib', 'quality-gate.mjs');
+const PKG_LIB = join(__dirname, '..', 'hooks', 'lib', 'quality-gate.mjs');
+const LIB_PATH = existsSync(INSTALLED_LIB) ? INSTALLED_LIB : PKG_LIB;
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -22,7 +31,7 @@ if (!action || !stage) {
   process.exit(1);
 }
 
-const { checkP0, checkP1, fullGateReport } = await import(join(PKG_DIR, 'hooks', 'lib', 'quality-gate.mjs'));
+const { checkP0, checkP1, fullGateReport } = await import(LIB_PATH);
 
 switch (action) {
   case 'checkP0': {

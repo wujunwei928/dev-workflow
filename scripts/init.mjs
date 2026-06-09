@@ -189,7 +189,26 @@ function copyHooks(projectRoot) {
     if (entry.isFile() && entry.name.endsWith('.mjs')) {
       cpSync(src, dest, { force: true });
     } else if (entry.isDirectory()) {
-      cpSync(src, dest, { recursive: true, force: true });
+      cpSync(src, dest, {
+        recursive: true,
+        force: true,
+        filter: (srcPath) => {
+          const parts = srcPath.split(/[/\\]/);
+          return !parts.includes('__tests__') && !parts.includes('node_modules');
+        },
+      });
+    }
+  }
+
+  // 复制 CLI 工具到 bin/ 子目录（供安装后使用）
+  const binDir = join(destDir, 'bin');
+  if (!existsSync(binDir)) {
+    mkdirSync(binDir, { recursive: true });
+  }
+  for (const cliFile of ['gate.mjs', 'state-cli.mjs']) {
+    const src = join(PKG_DIR, 'scripts', cliFile);
+    if (existsSync(src)) {
+      cpSync(src, join(binDir, cliFile), { force: true });
     }
   }
 

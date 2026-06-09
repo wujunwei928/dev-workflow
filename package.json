@@ -4,7 +4,9 @@
   "description": "AI 驱动的研发工作流系统，运行在 Claude Code 之上",
   "type": "module",
   "bin": {
-    "dev-workflow": "./scripts/init.mjs"
+    "dev-workflow": "./scripts/init.mjs",
+    "quality-gate": "./scripts/gate.mjs",
+    "workflow-state": "./scripts/state-cli.mjs"
   },
   "scripts": {
     "test": "node hooks/lib/__tests__/test-state.mjs && node hooks/lib/__tests__/test-phase2.mjs && node hooks/lib/__tests__/test-phase3.mjs && node hooks/lib/__tests__/test-phase5.mjs",

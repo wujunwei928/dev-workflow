@@ -68,23 +68,22 @@ description: 回顾阶段 — 复盘、学习提取、运营指标。触发词�
 
 阶段开始时执行：
 1. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `in_progress`
-   ```
-   // 使用 hooks/lib/state.mjs
-   updateStage(projectRoot, 'reflect', 'in_progress')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> reflect in_progress
    ```
 
 阶段完成时执行：
 1. 将所有产出写入对应文件
 2. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `completed`
-   ```
-   updateStage(projectRoot, 'reflect', 'completed')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> reflect completed
    ```
 3. 写入 `docs/workflow/learnings/reflect.md`：自然语言摘要（决策、踩坑、模式偏好）
 
 阶段失败时：
 1. 更新 state.yml：status 设为 `failed`，error 记录失败原因
-   ```
-   updateStage(projectRoot, 'reflect', 'failed', '失败原因')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> reflect failed "失败原因"
    ```
 
 ## 输入依赖

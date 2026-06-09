@@ -27,6 +27,7 @@ think → plan → design → build → review → ship → reflect
 
 读取 `docs/workflow/state.yml` 确定当前阶段和状态：
 - **无 state.yml** → 从 think 开始
+- **current_stage = X, status = pending** → 首次进入该阶段，调用 `/dev-{stage}` 开始执行
 - **current_stage = X, status = in_progress** → 继续当前阶段
 - **current_stage = X, status = completed** → 建议转换到下一阶段
 - **current_stage = X, status = failed** → 等待用户处理错误
@@ -34,14 +35,18 @@ think → plan → design → build → review → ship → reflect
 ### 阶段转换流程
 
 ```
-1. 调用 /dev-{next_stage} 执行下一阶段
-2. 阶段完成后，建议用户："X 阶段已完成，是否进入 Y？"
-3. 用户确认后：
-   a. 执行 P0 质量门禁（quality-gate checkP0）
-   b. P0 通过 → 读取阶段 P1 + Hook P1 → 报告 → 转换
-   c. P0 失败 → 输出错误报告，暂停等人工
-4. 更新 state.yml
+1. 当前阶段完成后，建议用户："X 阶段已完成，是否进入 Y？"
+2. 用户确认后：
+   a. 执行 P0 质量门禁：
+      `node .claude/hooks/dev-workflow/bin/gate.mjs checkP0 <projectRoot> <stage>`
+   b. P0 失败 → 输出错误报告，暂停等人工
+3. P0 通过后，执行阶段转换：
+   `node .claude/hooks/dev-workflow/bin/state-cli.mjs transition <projectRoot> <当前阶段> <下一阶段>`
+4. 读取阶段 P1 + Hook P1 → 报告
+5. 调用 /dev-{next_stage} 执行下一阶段
 ```
+
+> **注意**：必须先 transition 再 dispatch 阶段 skill。transition 会原子地将前一阶段标记 completed、更新 current_stage、将下一阶段标记 in_progress。
 
 ### 特殊流程
 
@@ -105,9 +110,8 @@ docs/workflow/
 
 作为编排器，负责协调各阶段的状态转换：
 
-1. **阶段启动时**：调用对应阶段 skill（如 `/dev-think`），由各阶段自行更新 state.yml
-2. **阶段完成后**：验证 state.yml 中该阶段 status 已变为 `completed`
+1. **阶段转换时**：确认前一阶段 completed + P0 通过后，执行 transition 命令（见上方流程）
+2. **阶段完成后**：验证 state.yml 中该阶段 status 已变为 `completed`，current_stage 已指向下一阶段
 3. **阶段失败时**：读取 state.yml 中的 error 字段，向用户报告并等待处理
-4. **阶段转换时**：确认前一阶段 completed 后，调度下一阶段开始
 
-编排器不直接调用 `updateStage`，而是通过各阶段 skill 的状态更新机制间接管理状态。
+编排器通过 transition 命令原子地管理阶段转换，确保 current_stage 始终与实际进行中的阶段一致。

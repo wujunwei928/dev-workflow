@@ -40,23 +40,22 @@ description: 设计阶段 — 技术架构、数据模型、API 定义、实施�
 
 阶段开始时执行：
 1. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `in_progress`
-   ```
-   // 使用 hooks/lib/state.mjs
-   updateStage(projectRoot, 'design', 'in_progress')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> design in_progress
    ```
 
 阶段完成时执行：
 1. 将所有产出写入对应文件
 2. 更新 `docs/workflow/state.yml`：将当前阶段 status 设为 `completed`
-   ```
-   updateStage(projectRoot, 'design', 'completed')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> design completed
    ```
 3. 写入 `docs/workflow/learnings/design.md`：自然语言摘要（决策、踩坑、模式偏好）
 
 阶段失败时：
 1. 更新 state.yml：status 设为 `failed`，error 记录失败原因
-   ```
-   updateStage(projectRoot, 'design', 'failed', '失败原因')
+   ```bash
+   node .claude/hooks/dev-workflow/bin/state-cli.mjs update <projectRoot> design failed "失败原因"
    ```
 
 ## 输入依赖

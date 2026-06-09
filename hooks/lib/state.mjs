@@ -114,6 +114,7 @@ export function updateStage(projectRoot, stage, status, error = null) {
 
   if (status === 'in_progress') {
     state.stages[stage].started = new Date().toISOString();
+    state.current_stage = stage;
   } else if (status === 'completed' || status === 'failed') {
     state.stages[stage].completed = new Date().toISOString();
   }

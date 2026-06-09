@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Build
+dist/
+build/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test
+coverage/
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# Environment
+.env
+.env.*
+
+# Runtime
+docs/workflow/state.yml
+docs/workflow/warnings/
+docs/workflow/reports/
+docs/workflow/learnings/
+docs/workflow/archive/
+docs/workflow/*.md
+
+# Claude Code
+.claude/hooks/dev-workflow/
+.claude/settings.json
+.claude/settings.local.json
